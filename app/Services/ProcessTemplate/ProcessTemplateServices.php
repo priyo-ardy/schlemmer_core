@@ -171,8 +171,8 @@ class ProcessTemplateServices
 
                 // Cek apakah process parent & process child sudah ada
                 $checkProcessId = $this->processRepo->existsByParentAndChild($processParent, $processChild, $id);
-                if ($checkProcessId) {
-                    throw new \Exception("Process ID already registered");
+                if (!$checkProcessId) {
+                    throw new \Exception("Process function not found.");
                 }
 
                 $headerData = [

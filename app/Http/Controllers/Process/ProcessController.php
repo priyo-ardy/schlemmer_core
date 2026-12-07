@@ -119,7 +119,7 @@ class ProcessController extends Controller
                     'string',
                     'max:150',
                     Rule::unique('process_functions', 'name')
-                        ->ignore($id)
+                        ->ignore($id, 'id')
                         ->whereNull('deleted_at')
                 ],
                 'process_id' => [
