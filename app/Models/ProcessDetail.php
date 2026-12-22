@@ -44,6 +44,20 @@ class ProcessDetail extends Model
         'updated_by',
     ];
 
+    protected $casts = [
+        'order' => 'integer',
+        'occurrence' => 'integer',
+        'detection' => 'integer',
+        'rpn' => 'integer',
+        'severity' => 'integer',
+        'result_severity' => 'integer',
+        'result_occurrence' => 'integer',
+        'result_detection' => 'integer',
+        'result_rpn' => 'integer',
+        'target_completion_date' => 'date',
+        'action_taken_completion_date' => 'date',
+    ];
+
     public function header(): BelongsTo
     {
         return $this->belongsTo(ProcessHeader::class, 'header_id', 'id');

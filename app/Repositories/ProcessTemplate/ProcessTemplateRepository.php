@@ -3,17 +3,15 @@
 namespace App\Repositories\ProcessTemplate;
 
 use App\Models\ChangeLogs;
-use App\Models\ProcessChangeLogRevision;
 use App\Models\ProcessDetail;
 use App\Models\ProcessHeader;
-use App\Models\ProcessHeaderRevision;
 use Illuminate\Database\Eloquent\Collection;
 
 class ProcessTemplateRepository
 {
     public function getHeaderById(int $id): ProcessHeader
     {
-        return ProcessHeader::find($id);
+        return ProcessHeader::findOrFail($id);
     }
 
     public function storeHeader(array $headerData): ProcessHeader
@@ -28,7 +26,7 @@ class ProcessTemplateRepository
 
     public function getDetailData(int $idHeader): Collection
     {
-        return ProcessDetail::where('header_id', $idHeader)->get();
+        return ProcessDetail::where('header_id', $idHeader)->orderBy('order')->get();
     }
 
     public function findManyByIds(array $ids): Collection
@@ -52,63 +50,69 @@ class ProcessTemplateRepository
             ->exists();
     }
 
-    public function getLasSequence()
+    public function getLasSequence(): int
     {
-        return ProcessHeader::max('sequence') ?? 0;
+        return (int) (ProcessHeader::max('sequence') ?? 0);
     }
 
-    public function updateHeader($id, $headerData)
+    public function updateHeader(int $id, array $headerData): ProcessHeader
     {
         $header = ProcessHeader::findOrFail($id);
         $header->update($headerData);
-        return $header;
+
+        return $header->fresh();
     }
 
-    public function deleteDetailsNotIn($idHeader, array $keptIds)
+    public function deleteDetailsNotIn(int $idHeader, array $keptIds): int
     {
-        // Menggunakan Eloquent Builder
-        // Hapus yang header_id nya cocok, tapi id detailnya tidak ada di dalam daftar yang dipertahankan
-        return ProcessDetail::where('header_id', $idHeader)
-            ->whereNotIn('id', $keptIds)
-            ->delete();
+        $query = ProcessDetail::where('header_id', $idHeader);
+
+        if (!empty($keptIds)) {
+            $query->whereNotIn('id', $keptIds);
+        }
+
+        return $query->delete();
     }
 
-    public function updateDetail($id, $data)
+    public function updateDetail(int $id, array $data): int
     {
         return ProcessDetail::where('id', $id)->update($data);
     }
 
-    public function createDetail($data)
+    public function createDetail(array $data): ProcessDetail
     {
-        return ProcessDetail::create($data); // atau insert()
+        return ProcessDetail::create($data);
     }
 
-    public function getLogs($headerId)
+    public function getLogs(int $headerId): Collection
     {
         return ChangeLogs::where('item_id', $headerId)
             ->with(['creator:id,name'])
             ->where('table_name', 'process_functions')
-            ->orderBy('created_at', 'desc')
+            ->orderByDesc('created_at')
             ->get();
     }
 
-    public function getLogDetail($logId)
+    public function getLogDetail(int $logId): Collection
     {
         return ChangeLogs::with('creator:id,name')
             ->where('id', $logId)
             ->get();
     }
 
-    public function deleteAll($ids)
+    public function deleteAll(array $ids): int
     {
         return ProcessHeader::whereIn('id', $ids)->delete();
     }
 
     public function upsertDetails(array $details)
     {
-        if (empty($details)) return;
+        if (empty($details)) {
+            return null;
+        }
 
         return ProcessDetail::upsert($details, ['id'], [
+            'header_id',
             'order',
             'previous_problem',
             'requirements',
@@ -130,13 +134,14 @@ class ProcessTemplateRepository
             'result_occurrence',
             'result_detection',
             'result_rpn',
-            'updated_at'
+            'updated_by',
+            'updated_at',
         ]);
     }
 
-    public function getAllData($filter, $page, $search = null)
+    public function getAllData(?string $filter, int $page, ?string $search = null)
     {
-        $query = ProcessHeader::orderBy('code', 'asc');
+        $query = ProcessHeader::orderBy('sequence', 'asc');
 
         if ($filter && $filter !== 'all') {
             $query->where('is_active', $filter === 'enable' ? 1 : 0);
@@ -153,17 +158,17 @@ class ProcessTemplateRepository
         return $query->paginate($page)->withQueryString();
     }
 
-    public function searchProcess($search)
+    public function searchProcess(?string $search)
     {
-        $process = ProcessHeader::query()
+        return ProcessHeader::query()
             ->where('is_active', 1)
             ->when($search, function ($query, $search) {
-                return $query->where('name', 'LIKE', "%{$search}%")
-                    ->orWhere('remark', 'LIKE', "%{$search}%");
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'LIKE', "%{$search}%")
+                        ->orWhere('remark', 'LIKE', "%{$search}%");
+                });
             })
             ->orderBy('sequence', 'asc')
             ->paginate(10);
-
-        return $process;
     }
 }

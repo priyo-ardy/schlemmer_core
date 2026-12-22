@@ -29,7 +29,7 @@ class ProcessHeader extends Model
         'is_active',
         'control_detection',
         'created_by',
-        'updated_by'
+        'updated_by',
     ];
 
     protected $casts = [
@@ -37,7 +37,7 @@ class ProcessHeader extends Model
         'process_parent' => 'integer',
         'process_child' => 'integer',
         'revision' => 'integer',
-        'is_active' => 'boolean'
+        'is_active' => 'boolean',
     ];
 
     public function details(): HasMany
@@ -55,8 +55,13 @@ class ProcessHeader extends Model
         return (string) Str::uuid7();
     }
 
-    public function updater(): BelongsTo
+    public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by', 'id');
+    }
+
+    public function updater(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by', 'id');
     }
 }
