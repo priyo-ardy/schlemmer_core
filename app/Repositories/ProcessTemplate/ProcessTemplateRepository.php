@@ -43,8 +43,12 @@ class ProcessTemplateRepository
     ): bool {
         return ProcessHeader::query()
             ->where('process_parent', $parentId)
-            ->where('process_child', $childId)
-            ->when($ignoreId, fn($q) => $q->whereKeyNot($ignoreId))
+            ->when(
+                is_null($childId),
+                fn($q) => $q->whereNull('process_child'),
+                fn($q) => $q->where('process_child', $childId)
+            )
+            ->when(!is_null($ignoreId), fn($q) => $q->whereKeyNot($ignoreId))
             ->exists();
     }
 
